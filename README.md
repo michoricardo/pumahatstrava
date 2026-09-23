@@ -32,7 +32,7 @@ Extraer puntos de inicio y termino de actividades visibles desde Strava para:
    - `strava_activity_points_google_maps.html`
 
 Vista semanal de ejemplo:
-- `https://www.strava.com/athletes/71555238#interval?interval=202632&interval_type=week&chart_type=miles&year_offset=0`
+- `https://www.strava.com/athletes/12345678#interval?interval=202632&interval_type=week&chart_type=miles&year_offset=0`
 
 Nota importante:
 - la parte despues de `#` es un fragmento del navegador y no se envia al servidor.
@@ -106,7 +106,7 @@ Recomendacion practica:
 
 Define de quien intentar recolectar actividades.
 
-Usa un numero, por ejemplo `71555238`.
+Usa un numero, por ejemplo `12345678`.
 
 Cuando usarlo:
 - si quieres demostrar navegacion de perfil concreto,

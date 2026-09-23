@@ -1,5 +1,5 @@
 (async () => {
-  const athleteId = (prompt("Athlete ID (number)", "10419453") || "").trim();
+  const athleteId = (prompt("Athlete ID (number)", "12345678") || "").trim();
   const intervalYear = Number(prompt("Interval year (YYYY)", "2026")) || new Date().getFullYear();
   const intervalStartWeek = Number(prompt("Start week (1-53)", "15")) || 1;
   const intervalWeeksToScan = Number(prompt("How many weeks to scan from start week?", "1")) || 1;
@@ -708,6 +708,243 @@
 </html>`;
   }
 
+  function buildSingleMapHtml(title, rows) {
+    const safeTitle = String(title || "Strava points map");
+    const points = [];
+    const segments = [];
+
+    for (const row of rows) {
+      if (isValidCoord(row.startLat, row.startLon)) {
+        points.push({
+          activityId: row.activityId,
+          title: row.title,
+          pointType: "start",
+          lat: row.startLat,
+          lon: row.startLon,
+          color: "#2563eb"
+        });
+      }
+
+      if (isValidCoord(row.endLat, row.endLon)) {
+        points.push({
+          activityId: row.activityId,
+          title: row.title,
+          pointType: "end",
+          lat: row.endLat,
+          lon: row.endLon,
+          color: "#ef4444"
+        });
+      }
+
+      if (isValidCoord(row.startLat, row.startLon) && isValidCoord(row.endLat, row.endLon)) {
+        segments.push({
+          activityId: row.activityId,
+          title: row.title,
+          coordinates: [
+            [row.startLat, row.startLon],
+            [row.endLat, row.endLon]
+          ]
+        });
+      }
+    }
+
+    const pointsJson = JSON.stringify(points);
+    const segmentsJson = JSON.stringify(segments);
+
+    return `<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${safeTitle}</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+      html, body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        font-family: Georgia, "Times New Roman", serif;
+        background: #f4f1ea;
+        color: #1d1a16;
+      }
+      header {
+        padding: 14px 18px;
+        background: #fffaf3;
+        border-bottom: 1px solid #d2c4af;
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 18px;
+      }
+      p {
+        margin: 0;
+      }
+      #map {
+        height: calc(100vh - 68px);
+        width: 100%;
+        background:
+          linear-gradient(180deg, #f8f5ef 0%, #efe7da 100%);
+      }
+      .legend {
+        position: absolute;
+        top: 86px;
+        right: 14px;
+        z-index: 1000;
+        background: rgba(255, 250, 243, 0.94);
+        border: 1px solid #d2c4af;
+        border-radius: 12px;
+        padding: 10px 12px;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18);
+      }
+      .legend-title {
+        font-size: 12px;
+        font-weight: 700;
+        margin-bottom: 6px;
+      }
+      .legend-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 4px 0;
+        font-size: 12px;
+      }
+      .legend-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        display: inline-block;
+      }
+      .leaflet-container {
+        background:
+          linear-gradient(180deg, #f8f5ef 0%, #efe7da 100%);
+      }
+      .coord-label {
+        background: rgba(255, 250, 243, 0.92);
+        border: 1px solid #d2c4af;
+        color: #6b5b46;
+        border-radius: 999px;
+        padding: 2px 7px;
+        font-size: 11px;
+        box-shadow: none;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>${safeTitle}</h1>
+      <p>Mapa unico con todos los puntos detectados en el chequeo. No usa waypoints de Google Maps ni tiles externos.</p>
+    </header>
+    <div id="map"></div>
+    <div class="legend">
+      <div class="legend-title">Leyenda</div>
+      <div class="legend-row"><span class="legend-dot" style="background:#2563eb"></span>Inicio</div>
+      <div class="legend-row"><span class="legend-dot" style="background:#ef4444"></span>Fin</div>
+      <div class="legend-row"><span class="legend-dot" style="background:#f59e0b"></span>Segmento inicio-fin</div>
+    </div>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+      const points = ${pointsJson};
+      const segments = ${segmentsJson};
+      const map = L.map('map');
+      const bounds = [];
+
+      function roundCoord(value) {
+        return Math.round(value * 1000) / 1000;
+      }
+
+      function addGrid(boundsInput) {
+        if (!boundsInput || !boundsInput.isValid()) return;
+
+        const south = boundsInput.getSouth();
+        const north = boundsInput.getNorth();
+        const west = boundsInput.getWest();
+        const east = boundsInput.getEast();
+        const latSpan = Math.max(0.01, north - south);
+        const lonSpan = Math.max(0.01, east - west);
+        const step = Math.max(0.01, Number((Math.max(latSpan, lonSpan) / 6).toFixed(2)));
+
+        const startLat = Math.floor(south / step) * step;
+        const endLat = Math.ceil(north / step) * step;
+        const startLon = Math.floor(west / step) * step;
+        const endLon = Math.ceil(east / step) * step;
+
+        for (let lat = startLat; lat <= endLat; lat += step) {
+          L.polyline([[lat, west], [lat, east]], {
+            color: '#cdbda6',
+            weight: 1,
+            opacity: 0.6,
+            interactive: false,
+            dashArray: '4 6'
+          }).addTo(map);
+
+          L.marker([lat, west], {
+            interactive: false,
+            icon: L.divIcon({
+              className: 'coord-label',
+              html: roundCoord(lat).toFixed(3),
+              iconSize: [48, 18],
+              iconAnchor: [0, 9]
+            })
+          }).addTo(map);
+        }
+
+        for (let lon = startLon; lon <= endLon; lon += step) {
+          L.polyline([[south, lon], [north, lon]], {
+            color: '#d8cab7',
+            weight: 1,
+            opacity: 0.45,
+            interactive: false,
+            dashArray: '4 6'
+          }).addTo(map);
+
+          L.marker([south, lon], {
+            interactive: false,
+            icon: L.divIcon({
+              className: 'coord-label',
+              html: roundCoord(lon).toFixed(3),
+              iconSize: [54, 18],
+              iconAnchor: [27, 0]
+            })
+          }).addTo(map);
+        }
+      }
+
+      points.forEach(point => {
+        const marker = L.circleMarker([point.lat, point.lon], {
+          radius: 6,
+          color: point.color,
+          fillColor: point.color,
+          fillOpacity: 0.9,
+          weight: 2
+        }).addTo(map);
+
+        marker.bindPopup('Activity ' + point.activityId + '<br>' + point.pointType.toUpperCase() + '<br>' + (point.title || '') + '<br>' + point.lat + ', ' + point.lon);
+        bounds.push([point.lat, point.lon]);
+      });
+
+      segments.forEach(segment => {
+        L.polyline(segment.coordinates, {
+          color: '#f59e0b',
+          weight: 2,
+          opacity: 0.7
+        }).addTo(map).bindPopup('Activity ' + segment.activityId + '<br>' + (segment.title || ''));
+        bounds.push(...segment.coordinates);
+      });
+
+      if (bounds.length) {
+        const fittedBounds = L.latLngBounds(bounds);
+        map.fitBounds(fittedBounds, { padding: [24, 24] });
+        addGrid(fittedBounds.pad(0.12));
+      } else {
+        map.setView([25.6866, -100.3161], 10);
+        addGrid(map.getBounds().pad(0.12));
+      }
+    </script>
+  </body>
+</html>`;
+  }
+
   function summarizeCoordinates(rows) {
     const points = [];
     let startCount = 0;
@@ -823,7 +1060,11 @@
             pointType: "start",
             startDateLocal: row.startDateLocal,
             yearWeek: row.yearWeek,
-            title: row.title
+            title: row.title,
+            "marker-color": "#2563eb",
+            "marker-size": "medium",
+            "marker-symbol": "circle",
+            color: "#2563eb"
           }
         });
       }
@@ -837,7 +1078,11 @@
             pointType: "end",
             startDateLocal: row.startDateLocal,
             yearWeek: row.yearWeek,
-            title: row.title
+            title: row.title,
+            "marker-color": "#ef4444",
+            "marker-size": "medium",
+            "marker-symbol": "circle",
+            color: "#ef4444"
           }
         });
       }
@@ -847,6 +1092,117 @@
       type: "FeatureCollection",
       features
     };
+  }
+
+  function buildGeoJsonIoUrl(geojsonObject) {
+    const payload = encodeURIComponent(JSON.stringify(geojsonObject));
+    return `https://geojson.io/#data=data:application/json,${payload}`;
+  }
+
+  function buildGeoJsonIoLauncherHtml(title, geojsonObject) {
+    const safeTitle = String(title || "geojson.io launcher");
+    const geojsonString = JSON.stringify(geojsonObject);
+
+    return `<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${safeTitle}</title>
+    <style>
+      :root {
+        --bg: #f4f1ea;
+        --card: #fffaf3;
+        --ink: #1d1a16;
+        --line: #d2c4af;
+        --accent: #0a6b5d;
+      }
+      body {
+        margin: 0;
+        font-family: Georgia, "Times New Roman", serif;
+        background: radial-gradient(circle at top, #fff8ee, var(--bg) 58%);
+        color: var(--ink);
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 36px 20px 48px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 22px;
+      }
+      h1 {
+        margin: 0 0 10px;
+        font-size: 24px;
+      }
+      p {
+        line-height: 1.5;
+      }
+      .actions {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 18px;
+      }
+      button, a {
+        appearance: none;
+        border: 0;
+        border-radius: 999px;
+        padding: 11px 16px;
+        background: var(--accent);
+        color: #fff;
+        text-decoration: none;
+        cursor: pointer;
+        font: inherit;
+      }
+      code {
+        display: block;
+        margin-top: 16px;
+        padding: 14px;
+        background: #f6efe5;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+      }
+      .muted {
+        color: #6b5b46;
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="card">
+        <h1>${safeTitle}</h1>
+        <p>Este archivo genera una URL de <strong>geojson.io</strong> con tus puntos embebidos para abrirlos como capas, no como ruta.</p>
+        <p class="muted">Si el navegador bloquea la apertura automatica o la URL resulta demasiado larga, usa el boton o copia el link manualmente.</p>
+        <div class="actions">
+          <button id="openMapButton" type="button">Abrir en geojson.io</button>
+          <a id="openMapLink" href="#" target="_blank" rel="noreferrer">Abrir en otra pestaña</a>
+        </div>
+        <code id="mapUrl"></code>
+      </div>
+    </main>
+    <script>
+      const geojsonObject = ${geojsonString};
+      const payload = encodeURIComponent(JSON.stringify(geojsonObject));
+      const url = 'https://geojson.io/#data=data:application/json,' + payload;
+      const code = document.getElementById('mapUrl');
+      const link = document.getElementById('openMapLink');
+      const button = document.getElementById('openMapButton');
+
+      code.textContent = url;
+      link.href = url;
+      button.addEventListener('click', () => {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      });
+    </script>
+  </body>
+</html>`;
   }
 
   function buildMapPoints(rows) {
@@ -961,17 +1317,26 @@
   const csv = toCsv(results);
   const exportRows = results.map(({ activityHtml, ...rest }) => rest);
   const geojson = JSON.stringify(buildPointGeoJson(okRows), null, 2);
+  const geojsonObject = buildPointGeoJson(okRows);
   const mapPoints = buildMapPoints(okRows);
   const googleMapsBatches = buildGoogleMapsBatches(mapPoints);
   const googleMapsHtml = buildGoogleMapsHtml("Strava start/end points", googleMapsBatches);
+  const singleMapHtml = buildSingleMapHtml("Strava start/end points map", okRows);
+  const geojsonIoHtml = buildGeoJsonIoLauncherHtml("Strava points in geojson.io", geojsonObject);
+  const geojsonIoUrl = buildGeoJsonIoUrl(geojsonObject);
 
   downloadText("strava_activity_points.csv", toCsv(exportRows), "text/csv");
   downloadText("strava_activity_points.geojson", geojson, "application/geo+json");
+  downloadText("strava_activity_points_map.html", singleMapHtml, "text/html");
+  downloadText("strava_activity_points_geojsonio.html", geojsonIoHtml, "text/html");
   if (googleMapsBatches.length) {
     downloadText("strava_activity_points_google_maps.html", googleMapsHtml, "text/html");
   }
 
   console.log("[done] Exported strava_activity_points.csv and strava_activity_points.geojson");
+  console.log("[done] Exported strava_activity_points_map.html");
+  console.log("[done] Exported strava_activity_points_geojsonio.html");
+  console.log("[done] geojson.io URL:", geojsonIoUrl);
   if (googleMapsBatches.length) {
     console.log("[done] Exported strava_activity_points_google_maps.html");
   }
