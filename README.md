@@ -15,6 +15,16 @@ Extraer puntos de inicio y termino de actividades visibles desde Strava para:
 - validar coordenadas,
 - cargar esos datos en un mapa y razonar sobre zonas probables de rutina.
 
+## Demo en Youtube
+https://youtu.be/jSC8x9cHPgE 
+
+### AI-Assisted Geolocation (GeoOSINT)
+
+[![AI GeOSINT Demo](https://img.youtube.com/vi/VIDEO_ID/maxresdefault.jpg)](https://www.youtube.com/watch?v=jSC8x9cHPgE )
+
+Proof of Concept demonstrating how AI can assist geolocation workflows by analyzing architecture, visual context, urban elements, and environmental vailable imagery. The demo is used as part of the talk "OSINT aumentado con IA: de analistas a arquitectos de investigación en la era de los LLMs".
+
+-----
 ## Como se ejecuta
 
 1. Inicia sesion en Strava en el navegador.
