@@ -18,7 +18,9 @@ Extraer puntos de inicio y termino de actividades visibles desde Strava para:
 ## Demo en Youtube
 https://youtu.be/jSC8x9cHPgE 
 
-### AI-Assisted Geolocation (GeoOSINT)
+<img width="1656" height="835" alt="image" src="https://github.com/user-attachments/assets/9d07e536-0ac9-4aa0-8c6d-9baf18faf15e" />
+
+
 
 [![AI GeOSINT Demo](https://img.youtube.com/vi/VIDEO_ID/maxresdefault.jpg)](https://www.youtube.com/watch?v=jSC8x9cHPgE )
 
